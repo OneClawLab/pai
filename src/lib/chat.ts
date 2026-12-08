@@ -221,6 +221,7 @@ export async function* chat(
       err instanceof Error ? err.message : String(err),
       ExitCode.API_ERROR,
       { originalError: String(err) },
+      err,
     );
   }
 

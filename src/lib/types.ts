@@ -302,9 +302,10 @@ export class PAIError extends Error {
   constructor(
     message: string,
     public exitCode: ExitCode,
-    public context?: Record<string, unknown>
+    public context?: Record<string, unknown>,
+    cause?: unknown,
   ) {
-    super(message);
+    super(message, cause === undefined ? undefined : { cause });
     this.name = 'PAIError';
   }
 }

@@ -137,7 +137,7 @@ export class LLMClient {
         }
 
         case 'error':
-          throw new Error(event.error.errorMessage || 'LLM request failed');
+          throw new Error(event.error.errorMessage || 'LLM request failed', { cause: event.error });
       }
     }
   }
