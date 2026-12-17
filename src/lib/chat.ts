@@ -82,6 +82,7 @@ export async function* chat(
       let assistantMessage: Message;
       let finishReason = 'unknown';
       let usage: { input: number; output: number; cost?: { total: number } } | undefined;
+      let errorMessage: string | undefined;
       const toolCallsCollected: Array<{ id: string; name: string; arguments: unknown }> = [];
 
       if (config.stream) {
@@ -102,6 +103,7 @@ export async function* chat(
             // Final response
             finishReason = response.finishReason;
             usage = response.usage;
+            if (response.errorMessage) errorMessage = response.errorMessage;
             if (response.toolCalls) {
               toolCallsCollected.push(...response.toolCalls);
             }
@@ -119,6 +121,7 @@ export async function* chat(
         const response = await llmClient.chatComplete(messagesForCall, tools, signal);
         finishReason = response.finishReason;
         usage = response.usage;
+        if (response.errorMessage) errorMessage = response.errorMessage;
 
         if (chunkWriter !== null && response.content) {
           chunkWriter.write(response.content);
@@ -139,9 +142,12 @@ export async function* chat(
       newMessages.push(assistantMessage);
 
       // Yield complete event
-      const completeEvent: ChatEvent = usage
-        ? { type: 'complete', finishReason, usage }
-        : { type: 'complete', finishReason };
+      const completeEvent: ChatEvent = {
+        type: 'complete',
+        finishReason,
+        ...(usage ? { usage } : {}),
+        ...(errorMessage ? { errorMessage } : {}),
+      };
       yield completeEvent;
 
       // Handle tool calls

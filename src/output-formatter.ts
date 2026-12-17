@@ -122,6 +122,7 @@ export class OutputFormatter {
         const d = event.data;
         const parts = ['Request complete'];
         if (d.finishReason) parts.push(`reason=${d.finishReason}`);
+        if (d.errorMessage) parts.push(String(d.errorMessage));
         if (d.usage) parts.push(`tokens: in=${d.usage.input} out=${d.usage.output}`);
         process.stderr.write(parts.join(', ') + '.\n');
         break;

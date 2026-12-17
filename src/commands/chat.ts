@@ -263,6 +263,7 @@ export async function handleChatCommand(
             data: {
               finishReason: event.finishReason,
               usage: event.usage,
+              ...(event.errorMessage ? { errorMessage: event.errorMessage } : {}),
             },
           });
           break;

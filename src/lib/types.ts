@@ -170,6 +170,8 @@ export interface LLMResponse {
   content: string;
   toolCalls?: ToolCall[];
   finishReason: string;
+  /** 提供方拒绝请求时的说明；finishReason 为 error 时使用。 */
+  errorMessage?: string;
   usage?: {
     input: number;
     output: number;
@@ -350,7 +352,7 @@ export type ChatEvent =
   | { type: 'tool_call'; callId: string; name: string; args: unknown }
   | { type: 'tool_output'; callId: string; name: string; stream: 'stdout' | 'stderr'; chunk: string }
   | { type: 'tool_result'; callId: string; name: string; result: unknown }
-  | { type: 'complete'; finishReason: string; usage?: Usage }
+  | { type: 'complete'; finishReason: string; usage?: Usage; errorMessage?: string }
   | { type: 'chat_end'; newMessages: Message[] };
 
 /**

@@ -143,10 +143,11 @@ export class LLMClient {
           // pi-ai's streaming 'done' event carries the full AssistantMessage on
           // `event.message` (unlike complete(), which returns the message directly).
           // usage and content blocks live on that message; `event.reason` is the stop reason.
-          const { usage, content } = event.message;
+          const { usage, content, errorMessage } = event.message;
           const doneResponse: LLMResponse = {
             content: currentContent,
             finishReason: event.reason,
+            ...(errorMessage ? { errorMessage } : {}),
             usage: {
               input: usage.input,
               output: usage.output,
@@ -199,6 +200,7 @@ export class LLMClient {
     const response: LLMResponse = {
       content,
       finishReason: result.stopReason,
+      ...(result.errorMessage ? { errorMessage: result.errorMessage } : {}),
       ...(result.usage ? {
         usage: {
           input: result.usage.input ?? 0,
