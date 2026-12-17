@@ -64,6 +64,66 @@ describe('LLMClient', () => {
       expect(model.contextWindow).toBe(200000);
     });
 
+    it('should apply DeepSeek thinking compat for Volcengine Ark DeepSeek models', () => {
+      const arkClient = new LLMClient({
+        provider: 'volcengine',
+        model: 'deepseek-v4-1-flash-261214',
+        apiKey: 'ark-key',
+        api: 'openai-completions',
+        baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+      });
+
+      const model = arkClient.getModel() as {
+        api: string
+        baseUrl: string
+        reasoning: boolean
+        input: string[]
+        contextWindow: number
+        maxTokens: number
+        thinkingLevelMap?: Record<string, string | null>
+        compat?: {
+          thinkingFormat?: string
+          maxTokensField?: string
+          supportsStore?: boolean
+          requiresReasoningContentOnAssistantMessages?: boolean
+        }
+      };
+      expect(model.api).toBe('openai-completions');
+      expect(model.baseUrl).toBe('https://ark.cn-beijing.volces.com/api/v3');
+      expect(model.reasoning).toBe(true);
+      expect(model.input).toEqual(['text', 'image']);
+      expect(model.contextWindow).toBe(1_000_000);
+      expect(model.maxTokens).toBe(384_000);
+      expect(model.compat?.thinkingFormat).toBe('deepseek');
+      expect(model.compat?.maxTokensField).toBe('max_tokens');
+      expect(model.compat?.supportsStore).toBe(false);
+      expect(model.compat?.requiresReasoningContentOnAssistantMessages).toBe(true);
+      expect(model.thinkingLevelMap).toMatchObject({
+        minimal: 'low',
+        medium: 'high',
+        high: 'high',
+        xhigh: 'high',
+        max: 'max',
+      });
+    });
+
+    it('should not treat a non-DeepSeek Ark model as DeepSeek', () => {
+      const arkClient = new LLMClient({
+        provider: 'volcengine',
+        model: 'doubao-seed-2-0-pro',
+        apiKey: 'ark-key',
+        api: 'openai-completions',
+        baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+        reasoning: false,
+      });
+
+      const model = arkClient.getModel();
+      expect(model.compat).toBeUndefined();
+      expect(model.reasoning).toBe(false);
+      expect(model.input).toEqual(['text']);
+      expect(model.maxTokens).toBe(16384);
+    });
+
     it('should fall back to openai-completions when getModel throws', async () => {
       const { getModel } = await import('../../src/pi-ai.js');
       vi.mocked(getModel).mockImplementationOnce(() => { throw new Error('Unknown model'); });

@@ -9,7 +9,7 @@
  * insulated from further upstream churn and avoids the deprecated `/compat`
  * entrypoint entirely.
  */
-import { lazyStream } from '@earendil-works/pi-ai';
+import { lazyStream, normalizeContext } from '@earendil-works/pi-ai';
 import {
   getBuiltinModel,
   getBuiltinModels,
@@ -93,7 +93,8 @@ export function stream(
 ): AssistantMessageEventStream {
   return lazyStream(model, async (): Promise<AsyncIterable<AssistantMessageEvent>> => {
     const provider = await resolveProviderStreams(model.api);
-    return provider.stream(model, context, options);
+    // 0.86 起 api stream 只收 TranscriptContext，systemPrompt 和 tools 必须先折进消息。
+    return provider.stream(model, normalizeContext(context), options);
   });
 }
 

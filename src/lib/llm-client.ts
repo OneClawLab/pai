@@ -3,44 +3,72 @@ import type { Model, Api } from '@earendil-works/pi-ai';
 import type { LLMClientConfig, Message, Tool, ToolCall, LLMResponse } from './types.js';
 
 /**
+ * 火山方舟 / BytePlus 上的 DeepSeek。
+ * pi-ai 只在 provider 名为 deepseek、或 baseUrl 含 deepseek.com 时启用 DeepSeek 思考协议
+ * （thinking + reasoning_effort、回传 reasoning_content、max_tokens）。
+ * 方舟域名不会命中，不补 compat 时多轮工具调用和思考档位都会走错。
+ */
+function volcengineDeepseekOverrides(config: LLMClientConfig): Partial<Model<'openai-completions'>> | undefined {
+  const baseUrl = (config.baseUrl ?? '').toLowerCase();
+  const onArk = baseUrl.includes('volces.com') || baseUrl.includes('bytepluses.com');
+  if (!onArk || !config.model.toLowerCase().includes('deepseek')) return undefined;
+
+  return {
+    reasoning: config.reasoning ?? true,
+    input: (config.input as Model<'openai-completions'>['input'] | undefined) ?? ['text', 'image'],
+    contextWindow: config.contextWindow ?? 1_000_000,
+    maxTokens: config.maxTokens ?? 384_000,
+    // 方舟 Chat API：none 关闭；minimal→low；medium/xhigh→high；ultra→max。默认 high。
+    thinkingLevelMap: {
+      off: null,
+      minimal: 'low',
+      low: 'low',
+      medium: 'high',
+      high: 'high',
+      xhigh: 'high',
+      max: 'max',
+    },
+    compat: {
+      supportsStore: false,
+      supportsReasoningEffort: true,
+      maxTokensField: 'max_tokens',
+      requiresReasoningContentOnAssistantMessages: true,
+      thinkingFormat: 'deepseek',
+    },
+  };
+}
+
+function buildCustomModel(config: LLMClientConfig, api: Api, defaults?: { reasoning?: boolean; input?: string[] }): Model<any> {
+  return {
+    id: config.model,
+    name: config.model,
+    api,
+    provider: config.provider,
+    baseUrl: config.baseUrl || '',
+    reasoning: config.reasoning ?? defaults?.reasoning ?? false,
+    input: (config.input as any) ?? defaults?.input ?? ['text'],
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    contextWindow: config.contextWindow ?? 128000,
+    maxTokens: config.maxTokens ?? 16384,
+    ...(volcengineDeepseekOverrides(config) ?? {}),
+  } as Model<any>;
+}
+
+/**
  * Build a pi-ai Model object from PAI provider config + runtime overrides.
  * If the provider is a known pi-ai provider with pre-registered models, use getModel().
  * Otherwise, construct a custom Model object for custom/Azure/self-hosted endpoints.
  */
 function buildModel(config: LLMClientConfig): Model<any> {
   // If provider config specifies an api type, build a custom model
-  if (config.api) {
-    return {
-      id: config.model,
-      name: config.model,
-      api: config.api as Api,
-      provider: config.provider,
-      baseUrl: config.baseUrl || '',
-      reasoning: config.reasoning ?? false,
-      input: (config.input as any) ?? ['text'],
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      contextWindow: config.contextWindow ?? 128000,
-      maxTokens: config.maxTokens ?? 16384,
-    } as Model<any>;
-  }
+  if (config.api) return buildCustomModel(config, config.api as Api);
 
   // Fall back to pi-ai's built-in model registry
   try {
     return getModel(config.provider as any, config.model as any);
   } catch {
     // If getModel fails, try building a custom model with openai-completions as default
-    return {
-      id: config.model,
-      name: config.model,
-      api: 'openai-completions' as Api,
-      provider: config.provider,
-      baseUrl: config.baseUrl || '',
-      reasoning: false,
-      input: ['text'],
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      contextWindow: 128000,
-      maxTokens: 16384,
-    } as Model<any>;
+    return buildCustomModel(config, 'openai-completions', { reasoning: false, input: ['text'] });
   }
 }
 
