@@ -10,6 +10,9 @@
 
 import type { Writable } from 'node:stream'
 import type { ChatInput, ChatEvent, Tool, ChatHooks, PAIConfig, ProviderConfig } from './types.js'
+import type { TtsGenerationResponse, TtsRequest } from '../tts-client.js'
+import { TtsClient, DEFAULT_TTS_RESOURCE_ID } from '../tts-client.js'
+import { PAIError, ExitCode } from './types.js'
 import { chat } from './chat.js'
 import { loadConfig, resolveProvider } from './config.js'
 
@@ -20,6 +23,12 @@ export interface ChatOptions {
   temperature?: number | undefined
   maxTokens?: number | undefined
   maxTurns?: number | undefined
+}
+
+export interface TtsCallOptions {
+  provider?: string | undefined
+  /** TTS 资源 ID，例如 seed-tts-2.0。 */
+  model?: string | undefined
 }
 
 export interface ProviderInfo {
@@ -38,6 +47,13 @@ export interface Pai {
     signal?: AbortSignal,
     hooks?: ChatHooks,
   ): AsyncGenerator<ChatEvent>
+
+  /** 使用已配置的 TTS 凭证合成音频并返回文字对齐结果。 */
+  synthesizeTts(
+    request: TtsRequest,
+    opts?: TtsCallOptions,
+    signal?: AbortSignal,
+  ): Promise<TtsGenerationResponse>
 
   /** Get resolved provider info (for context window / budget calculations) */
   getProviderInfo(providerName?: string): Promise<ProviderInfo>
@@ -93,6 +109,29 @@ export async function initPai(configPath?: string): Promise<Pai> {
       }
 
       yield* chat(input, chatConfig, chunkWriter ?? null, tools ?? [], signal ?? new AbortController().signal, opts?.maxTurns, hooks)
+    },
+
+    async synthesizeTts(
+      request: TtsRequest,
+      opts?: TtsCallOptions,
+      signal?: AbortSignal,
+    ): Promise<TtsGenerationResponse> {
+      const providerName = opts?.provider ?? config.defaultTtsProvider
+      if (!providerName) {
+        throw new PAIError(
+          'No TTS provider specified and no default TTS provider configured',
+          ExitCode.ARGUMENT_ERROR,
+        )
+      }
+
+      const { provider, apiKey } = await resolve(providerName)
+      const model = opts?.model ?? config.defaultTtsModel ?? DEFAULT_TTS_RESOURCE_ID
+      const client = new TtsClient({
+        apiKey,
+        resourceId: model,
+        ...(provider.baseUrl !== undefined && { baseUrl: provider.baseUrl }),
+      })
+      return client.synthesize(request, signal)
     },
 
     async getProviderInfo(providerName?: string): Promise<ProviderInfo> {

@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { handleChatCommand } from './commands/chat.js';
 import { handleEmbedCommand } from './commands/embed.js';
 import { handleImageCommand } from './commands/image.js';
+import { handleTtsCommand } from './commands/tts.js';
 import { handleModelList, handleModelConfig, handleModelDefault, handleModelLogin, handleModelResolve } from './commands/model.js';
 import { installHelp, addSubcommandExamples } from './help.js';
-import type { ChatOptions, EmbedOptions, ImageOptions, ModelConfigOptions } from './types.js';
+import type { ChatOptions, EmbedOptions, ImageOptions, TtsOptions, ModelConfigOptions } from './types.js';
 
 // Gracefully handle EPIPE (e.g. `pai embed "x" | head` or broken pipe)
 process.stdout.on('error', (err: NodeJS.ErrnoException) => {
@@ -123,6 +124,32 @@ const imageCmd = program
   });
 addSubcommandExamples(imageCmd, 'image');
 
+// TTS 命令
+const ttsCmd = program
+  .command('tts')
+  .description('Synthesize speech with aligned text')
+  .argument('[text]', 'Text to synthesize (or use stdin/--input-file)')
+  .option('--provider <name>', 'TTS credential provider name')
+  .option('--model <resource-id>', 'TTS resource ID (default: seed-tts-2.0)')
+  .option('--voice <id>', 'Speaker ID (default: zh_female_vv_uranus_bigtts)')
+  .option('--format <format>', 'Audio format: mp3, ogg_opus, pcm (default: mp3)')
+  .option('--sample-rate <number>', 'Audio sample rate (default: 24000)', parseInt)
+  .option('--speech-rate <number>', 'Speech rate: -50 to 100', parseInt)
+  .option('--loudness-rate <number>', 'Loudness rate: -50 to 100', parseInt)
+  .option('--emotion <name>', 'Emotion name supported by the selected speaker')
+  .option('--emotion-scale <number>', 'Emotion intensity: 1 to 5', parseInt)
+  .option('--context-text <text>', 'TTS 2.0 delivery instruction')
+  .option('--config <path>', 'Config file path')
+  .option('--input-file <path>', 'Read input text from file')
+  .option('--output <path>', 'Write audio to file (omit for binary stdout)')
+  .option('--alignment-output <path>', 'Write text alignment JSON to file')
+  .option('--json', 'Output metadata and alignment as JSON')
+  .option('--quiet', 'Suppress progress output')
+  .action(async (text: string | undefined, options: TtsOptions) => {
+    await handleTtsCommand(text, options);
+  });
+addSubcommandExamples(ttsCmd, 'tts');
+
 // Model list command
 const modelCommand = program
   .command('model')
@@ -179,6 +206,8 @@ modelCommand
   .option('--embed-model <model>', 'Set default embed model')
   .option('--image-provider <name>', 'Set default image provider')
   .option('--image-model <model>', 'Set default image model')
+  .option('--tts-provider <name>', 'Set default TTS provider')
+  .option('--tts-model <resource-id>', 'Set default TTS resource ID')
   .option('--json', 'Output as JSON')
   .action(async (options: ModelConfigOptions) => {
     await handleModelDefault(options);

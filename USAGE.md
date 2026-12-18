@@ -241,6 +241,32 @@ try {
 
 ---
 
+### TTS from the Library
+
+`initPai()` returns a `Pai` facade with `synthesizeTts()`. It uses the configured TTS provider credentials and returns the aggregated audio bytes together with sentence/word timings.
+
+```typescript
+import { writeFile } from 'node:fs/promises';
+import { initPai } from '@theclawlab/pai';
+
+const pai = await initPai();
+const result = await pai.synthesizeTts({
+  text: '你好，欢迎使用语音合成服务。',
+  speaker: 'zh_female_vv_uranus_bigtts',
+  format: 'mp3',
+}, {
+  provider: 'volcengine-tts',
+  model: 'seed-tts-2.0',
+});
+
+await writeFile('speech.mp3', result.audio);
+console.log(result.sentences);
+```
+
+Configure `defaultTtsProvider`/`defaultTtsModel` with `pai model default` to omit the options argument. The returned `sentences` preserve the original sentence text and per-word `startTime`, `endTime`, and optional confidence. `TtsCallOptions`, `TtsRequest`, and `TtsGenerationResponse` are exported from the package root.
+
+---
+
 ## Provider Configuration
 
 PAI providers fall into several authentication categories. All configuration is done through `pai` CLI commands — no external config files needed.
@@ -681,6 +707,7 @@ Required environment variables:
 | Provider | Auth Type | Config Method |
 |---|---|---|
 | `openai` | API Key | `--set apiKey=sk-...` |
+| `volcengine-tts` | API Key | `--set apiKey=...` or `PAI_VOLCENGINE_TTS_API_KEY` |
 | `anthropic` | API Key or OAuth | `--set apiKey=...` or `pai model login` |
 | `google` | API Key | `--set apiKey=AIza...` |
 | `github-copilot` | OAuth | `pai model login --name github-copilot` |
@@ -901,6 +928,54 @@ JSON mode (`--json`) without `--output`:
 | `3` | API error (provider returned an error, e.g. content filter, 429 rate limit) |
 | `4` | IO error (file not found, write failure) |
 
+### `pai tts`
+
+Synthesize speech with Doubao Speech 2.0 and return text-to-audio alignment. The CLI submits the full text through the [HTTP SSE single-direction API](https://docs.volcengine.com/docs/6561/1598757?lang=zh), aggregates audio chunks internally, then returns the completed audio and alignment. It does not expose real-time streaming.
+
+#### Configure
+
+```bash
+export PAI_VOLCENGINE_TTS_API_KEY="your-tts-api-key"
+pai model config --add --name volcengine-tts --provider volcengine-tts
+pai model default --tts-provider volcengine-tts --tts-model seed-tts-2.0
+```
+
+`--provider` refers to the credential profile name. Instead of storing the key in the config, set `PAI_VOLCENGINE_TTS_API_KEY`.
+
+This CLI currently targets the standard Voice TTS v3 endpoint, not the Agent Plan `/plan/tts/...` endpoint. Use an API Key authorized for the selected endpoint. Agent Plan uses a dedicated key and a separate endpoint; see the [Agent Plan voice model guide](https://ark.volcengine.com/region:cn-beijing/docs/agent-plan-personal-voice-model).
+
+#### Options
+
+- `--provider <name>` - TTS credential profile (or configure `defaultTtsProvider`)
+- `--model <resource-id>` - TTS resource ID; defaults to `seed-tts-2.0`
+- `--voice <id>` - Speaker ID; defaults to `zh_female_vv_uranus_bigtts`
+- `--format <format>` - `mp3` (default), `ogg_opus`, or `pcm`
+- `--sample-rate <number>` - Sample rate; defaults to `24000`
+- `--speech-rate <number>` - Speed adjustment from `-50` to `100`
+- `--loudness-rate <number>` - Volume adjustment from `-50` to `100`
+- `--emotion <name>` and `--emotion-scale <1-5>` - Optional voice emotion controls
+- `--context-text <text>` - Optional TTS 2.0 delivery instruction
+- `--output <path>` - Write audio to a file; without it, non-JSON mode writes audio bytes to stdout
+- `--alignment-output <path>` - Write sentence and word timing data to a JSON file
+- `--input-file <path>` - Read text from a file
+- `--json` - Return audio metadata and aligned sentences as JSON; without `--output`, audio is Base64-encoded in the JSON
+- `--quiet` - Suppress progress output
+
+**Examples:**
+
+```bash
+# Write the audio and aligned words to JSON output
+pai tts "你好，欢迎使用语音合成服务。" --output speech.mp3 --json
+
+# Save the alignment separately
+pai tts --input-file script.txt --output narration.mp3 --alignment-output narration.alignment.json
+
+# Use as a binary pipeline
+cat script.txt | pai tts --format mp3 > narration.mp3
+```
+
+Alignment is returned in sentence groups. Each word entry contains `word`, `startTime`, `endTime`, and `confidence` when supplied by the service. The TTS 2.0 alignment feature supports Chinese and English; other languages may return audio without alignment.
+
 ### `pai model list`
 
 List providers and models.
@@ -942,7 +1017,7 @@ pai model config --update --name openai --set defaultModel=gpt-4o --default
 
 ### `pai model default`
 
-View or set the default provider, embedding model, and image model. When no options are given, shows the current defaults. When `--name` is provided, sets that provider as the default chat provider.
+View or set the default provider, embedding model, image model, and TTS model. When no options are given, shows the current defaults. When `--name` is provided, sets that provider as the default chat provider.
 
 ```bash
 # View current defaults (provider + embed + image)
@@ -957,10 +1032,14 @@ pai model default --embed-provider openai --embed-model text-embedding-3-small
 # Set default image provider and model
 pai model default --image-provider my-azure --image-model gpt-image-1
 
+# Set default TTS provider and model resource ID
+pai model default --tts-provider volcengine-tts --tts-model seed-tts-2.0
+
 # Set all at once
 pai model default --name openai \
   --embed-provider openai --embed-model text-embedding-3-small \
-  --image-provider my-azure --image-model gpt-image-1
+  --image-provider my-azure --image-model gpt-image-1 \
+  --tts-provider volcengine-tts --tts-model seed-tts-2.0
 
 # Output as JSON
 pai model default --json
@@ -972,6 +1051,8 @@ pai model default --json
 - `--embed-model <model>` - Set default embedding model
 - `--image-provider <name>` - Set default image provider
 - `--image-model <model>` - Set default image model
+- `--tts-provider <name>` - Set default TTS provider
+- `--tts-model <resource-id>` - Set default TTS resource ID
 - `--json` - Output as JSON
 - `--config <path>` - Config file path
 

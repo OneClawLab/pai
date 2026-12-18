@@ -44,6 +44,8 @@ export interface PAIConfig {
   defaultEmbedModel?: string;
   defaultImageProvider?: string;
   defaultImageModel?: string;
+  defaultTtsProvider?: string;
+  defaultTtsModel?: string;
   providers: ProviderConfig[];
 }
 
@@ -165,6 +167,22 @@ export interface ImageOptions extends CLIOptions {
   mask?: string;
 }
 
+export interface TtsOptions extends CLIOptions {
+  provider?: string;
+  model?: string;
+  voice?: string;
+  format?: string;
+  sampleRate?: number;
+  speechRate?: number;
+  loudnessRate?: number;
+  emotion?: string;
+  emotionScale?: number;
+  contextText?: string;
+  output?: string;
+  alignmentOutput?: string;
+  inputFile?: string;
+}
+
 export interface ModelConfigOptions extends CLIOptions {
   add?: boolean;
   update?: boolean;
@@ -179,6 +197,8 @@ export interface ModelConfigOptions extends CLIOptions {
   embedModel?: string;
   imageProvider?: string;
   imageModel?: string;
+  ttsProvider?: string;
+  ttsModel?: string;
 }
 
 // ============================================================================

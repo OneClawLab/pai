@@ -27,7 +27,16 @@ export { initPai } from './lib/pai-instance.js';
 export { defineTool, nativeToolResult } from './lib/types.js';
 export { ImageClient } from './image-client.js';
 export type { ImageClientConfig, ImageGenerationRequest, ImageEditRequest, ImageGenerationResponse, GeneratedImage } from './image-client.js';
-export type { Pai, ChatOptions as PaiChatOptions, ProviderInfo } from './lib/pai-instance.js';
+export { TtsClient } from './tts-client.js';
+export type {
+  TtsAudioFormat,
+  TtsClientConfig,
+  TtsGenerationResponse,
+  TtsRequest,
+  TtsSentenceAlignment,
+  TtsWordAlignment,
+} from './tts-client.js';
+export type { Pai, ChatOptions as PaiChatOptions, ProviderInfo, TtsCallOptions } from './lib/pai-instance.js';
 export type {
   ChatInput,
   ChatEvent,

@@ -56,6 +56,8 @@ export async function handleModelList(options: ModelConfigOptions): Promise<void
           defaultEmbedModel: config.defaultEmbedModel ?? null,
           defaultImageProvider: config.defaultImageProvider ?? null,
           defaultImageModel: config.defaultImageModel ?? null,
+          defaultTtsProvider: config.defaultTtsProvider ?? null,
+          defaultTtsModel: config.defaultTtsModel ?? null,
           providers: allProviders.map((provider) => {
             const models = getModels(provider as any);
             const configured = config.providers.some((p) => p.name === provider);
@@ -105,6 +107,8 @@ export async function handleModelList(options: ModelConfigOptions): Promise<void
           defaultEmbedModel: config.defaultEmbedModel ?? null,
           defaultImageProvider: config.defaultImageProvider ?? null,
           defaultImageModel: config.defaultImageModel ?? null,
+          defaultTtsProvider: config.defaultTtsProvider ?? null,
+          defaultTtsModel: config.defaultTtsModel ?? null,
           providers: config.providers.map((p) => ({
             name: p.name,
             provider: p.name,
@@ -208,8 +212,10 @@ export async function handleModelConfig(options: ModelConfigOptions): Promise<vo
 
       // Validate provider is supported
       const supportedProviders: string[] = getProviders();
-      // Accept 'dashscope' as a supported provider type (custom adapter)
-      if (!supportedProviders.includes('dashscope')) supportedProviders.push('dashscope');
+      // 加入不使用 pi-ai 模型目录的媒体 provider
+      for (const provider of ['dashscope', 'volcengine-tts'])
+        if (!supportedProviders.includes(provider))
+          supportedProviders.push(provider);
       if (!supportedProviders.includes(options.provider as any)) {
         throw new PAIError(
           `Unsupported provider: ${options.provider}`,
@@ -381,8 +387,9 @@ export async function handleModelDefault(options: ModelConfigOptions): Promise<v
   try {
     const hasSetEmbed = options.embedProvider || options.embedModel;
     const hasSetImage = options.imageProvider || options.imageModel;
+    const hasSetTts = options.ttsProvider || options.ttsModel;
 
-    if (options.name || hasSetEmbed || hasSetImage) {
+    if (options.name || hasSetEmbed || hasSetImage || hasSetTts) {
       // Set default provider and/or embed/image settings
       if (options.name) {
         await configManager.setDefaultProvider(options.name);
@@ -393,6 +400,9 @@ export async function handleModelDefault(options: ModelConfigOptions): Promise<v
       if (hasSetImage) {
         await configManager.setDefaultImage(options.imageProvider, options.imageModel);
       }
+      if (hasSetTts) {
+        await configManager.setDefaultTts(options.ttsProvider, options.ttsModel);
+      }
 
       const parts: string[] = [];
       if (options.name) parts.push(`Default provider set to "${options.name}".`);
@@ -400,6 +410,10 @@ export async function handleModelDefault(options: ModelConfigOptions): Promise<v
       if (options.embedModel) parts.push(`Default embed model set to "${options.embedModel}".`);
       if (options.imageProvider) parts.push(`Default image provider set to "${options.imageProvider}".`);
       if (options.imageModel) parts.push(`Default image model set to "${options.imageModel}".`);
+      if (options.ttsProvider)
+        parts.push(`Default TTS provider set to "${options.ttsProvider}".`);
+      if (options.ttsModel)
+        parts.push(`Default TTS model set to "${options.ttsModel}".`);
       console.log(parts.join('\n'));
     } else {
       // Show current defaults
@@ -412,6 +426,8 @@ export async function handleModelDefault(options: ModelConfigOptions): Promise<v
           defaultEmbedModel: config.defaultEmbedModel ?? null,
           defaultImageProvider: config.defaultImageProvider ?? null,
           defaultImageModel: config.defaultImageModel ?? null,
+          defaultTtsProvider: config.defaultTtsProvider ?? null,
+          defaultTtsModel: config.defaultTtsModel ?? null,
         }));
       } else {
         if (config.defaultProvider) {
@@ -431,6 +447,12 @@ export async function handleModelDefault(options: ModelConfigOptions): Promise<v
           if (config.defaultImageProvider) imageParts.push(`provider: ${config.defaultImageProvider}`);
           if (config.defaultImageModel) imageParts.push(`model: ${config.defaultImageModel}`);
           console.log(`Default image: ${imageParts.join(', ')}`);
+        }
+        if (config.defaultTtsProvider || config.defaultTtsModel) {
+          const ttsParts: string[] = [];
+          if (config.defaultTtsProvider) ttsParts.push(`provider: ${config.defaultTtsProvider}`);
+          if (config.defaultTtsModel) ttsParts.push(`model: ${config.defaultTtsModel}`);
+          console.log(`Default TTS: ${ttsParts.join(', ')}`);
         }
       }
     }

@@ -44,6 +44,8 @@ export interface PAIConfig {
   defaultEmbedModel?: string;
   defaultImageProvider?: string;
   defaultImageModel?: string;
+  defaultTtsProvider?: string;
+  defaultTtsModel?: string;
   providers: ProviderConfig[];
 }
 

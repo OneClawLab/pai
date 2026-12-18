@@ -267,6 +267,29 @@ export class ConfigurationManager {
   }
 
   /**
+   * 设置默认 TTS provider 和资源 ID
+   */
+  async setDefaultTts(ttsProvider?: string, ttsModel?: string): Promise<void> {
+    const config = await this.loadConfig();
+
+    if (ttsProvider) {
+      const exists = config.providers.some((provider) => provider.name === ttsProvider);
+      if (!exists)
+        throw new PAIError(
+          `Provider not found: ${ttsProvider}`,
+          1 as ExitCode,
+          { provider: ttsProvider, configPath: this.configPath },
+        );
+      config.defaultTtsProvider = ttsProvider;
+    }
+
+    if (ttsModel)
+      config.defaultTtsModel = ttsModel;
+
+    await this.saveConfig(config);
+  }
+
+  /**
    * Delete a provider configuration
    */
   async deleteProvider(name: string): Promise<void> {
@@ -285,9 +308,10 @@ export class ConfigurationManager {
     config.providers.splice(existingIndex, 1);
 
     // Clear defaultProvider if the deleted provider was the default
-    if (config.defaultProvider === name) {
+    if (config.defaultProvider === name)
       delete config.defaultProvider;
-    }
+    if (config.defaultTtsProvider === name)
+      delete config.defaultTtsProvider;
 
     await this.saveConfig(config);
   }
