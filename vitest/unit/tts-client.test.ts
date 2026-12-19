@@ -63,8 +63,9 @@ describe('TtsClient', () => {
     ]);
 
     const requestBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
-      req_params: { audio_params: { enable_subtitle: boolean } };
+      req_params: { speaker: string; audio_params: { enable_subtitle: boolean } };
     };
+    expect(requestBody.req_params.speaker).toBe('test-speaker');
     expect(requestBody.req_params.audio_params.enable_subtitle).toBe(true);
   });
 

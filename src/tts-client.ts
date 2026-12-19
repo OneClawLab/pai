@@ -12,6 +12,7 @@ export interface TtsClientConfig {
 
 export interface TtsRequest {
   text: string;
+  /** 本次合成使用的音色 ID，逐请求透传给供应商。 */
   speaker: string;
   format?: TtsAudioFormat;
   sampleRate?: number;
