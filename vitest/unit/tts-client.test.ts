@@ -69,6 +69,27 @@ describe('TtsClient', () => {
     expect(requestBody.req_params.audio_params.enable_subtitle).toBe(true);
   });
 
+  it('falls back to complete 351 word timings when 364 only covers part of the sentence', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(makeSseResponse([
+      {
+        event: '351',
+        payload: { sentence: { text: '你好。', words: [{ word: '你好。', startTime: 0, endTime: 0.8 }] } },
+      },
+      {
+        event: '364',
+        payload: { sentence: { text: '你好。', words: [{ word: '你', startTime: 0, endTime: 0.2 }] } },
+      },
+      { event: '352', payload: { data: Buffer.from('audio').toString('base64') } },
+      { event: '152', payload: { code: 20000000 } },
+    ])) as unknown as typeof fetch;
+
+    const result = await new TtsClient({ apiKey: 'test-key' }).synthesize({ text: '你好。', speaker: 'test-speaker' });
+
+    expect(result.sentences).toEqual([
+      { text: '你好。', words: [{ word: '你好。', startTime: 0, endTime: 0.8 }] },
+    ]);
+  });
+
   it('collects multiple TTSSubtitle events in arrival order', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(makeSseResponse([
       {
