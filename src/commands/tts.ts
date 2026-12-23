@@ -9,7 +9,7 @@ import { resolveTtsModel } from '../tts-model-resolver.js';
 
 const AUDIO_FORMATS = new Set<TtsAudioFormat>(['mp3', 'ogg_opus', 'pcm']);
 const SAMPLE_RATES = new Set([8000, 16000, 22050, 24000, 32000, 44100, 48000]);
-const DEFAULT_SPEAKER = 'zh_female_vv_uranus_bigtts';
+const DEFAULT_SPEAKER = 'multi_female_vv_v3_uranus_bigtts';
 
 /** 读取输入、调用豆包 TTS 并按 CLI 输出模式交付音频与对齐结果。 */
 export async function handleTtsCommand(
@@ -67,12 +67,14 @@ export async function handleTtsCommand(
         ExitCode.ARGUMENT_ERROR,
       );
 
-    const sampleRate = options.sampleRate ?? 24000;
+    const sampleRate = options.sampleRate ?? (format === 'ogg_opus' ? 48000 : 24000);
     if (!SAMPLE_RATES.has(sampleRate))
       throw new PAIError(
         `Invalid sample rate: ${sampleRate}. Valid rates: ${[...SAMPLE_RATES].join(', ')}`,
         ExitCode.ARGUMENT_ERROR,
       );
+    if (format === 'ogg_opus' && sampleRate !== 48000)
+      throw new PAIError('ogg_opus requires a 48000 Hz sample rate', ExitCode.ARGUMENT_ERROR);
 
     if (options.speechRate !== undefined && (options.speechRate < -50 || options.speechRate > 100))
       throw new PAIError('Speech rate must be between -50 and 100', ExitCode.ARGUMENT_ERROR);
@@ -89,7 +91,7 @@ export async function handleTtsCommand(
 
     const client = new TtsClient({
       apiKey,
-      resourceId: modelName,
+      modelId: modelName,
       ...(providerConfig.baseUrl ? { baseUrl: providerConfig.baseUrl } : {}),
     });
     const response = await client.synthesize({
@@ -106,7 +108,7 @@ export async function handleTtsCommand(
 
     const alignmentAvailable = response.sentences.some((sentence) => sentence.words.length > 0);
     if (!alignmentAvailable) {
-      const message = 'TTS returned audio without text alignment; alignment is currently supported for Chinese and English.';
+      const message = 'TTS returned audio without text alignment; the selected language or voice may not support subtitle timestamps.';
       if (options.json)
         process.stderr.write(JSON.stringify({ type: 'warning', data: { message } }) + '\n');
       else

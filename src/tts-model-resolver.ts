@@ -1,10 +1,10 @@
 import type { PAIConfig, TtsOptions } from './types.js';
 import { PAIError, ExitCode } from './types.js';
-import { DEFAULT_TTS_RESOURCE_ID } from './tts-client.js';
+import { DEFAULT_TTS_MODEL_ID } from './tts-client.js';
 
-export const DEFAULT_TTS_MODEL = DEFAULT_TTS_RESOURCE_ID;
+export const DEFAULT_TTS_MODEL = DEFAULT_TTS_MODEL_ID;
 
-/** 解析 TTS 凭证 profile 和资源 ID。 */
+/** 解析 TTS 凭证 profile 和模型 ID。 */
 export function resolveTtsModel(
   options: TtsOptions,
   config: PAIConfig,
